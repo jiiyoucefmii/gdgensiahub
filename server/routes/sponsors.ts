@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { FUNDED_STAGES, SPONSOR_STAGES, type SponsorStage } from '../../shared/constants';
 import type { Sponsor } from '../../shared/types';
+import { canEditArea } from '../../shared/permissions';
 import { canLead } from '../auth';
 import { nowIso, sql } from '../db';
 import { forbidden, HttpError, intParam, notFound, parse, parsePatch, zDate, zId, zUrl } from '../http';
@@ -11,6 +12,12 @@ import { changed } from '../realtime';
 import { hasFunding } from '../services';
 
 export const sponsorsRouter = Router();
+
+// Everyone can read the pipeline; only External Relations (and super admins) change it.
+sponsorsRouter.use(['/sponsors', '/event-sponsors', '/events/:id/sponsors'], (req, _res, next) => {
+  if (req.method !== 'GET' && !canEditArea(req.user!, 'sponsors')) throw forbidden('Only External Relations can change sponsors. You can view them.');
+  next();
+});
 
 const fmt = (n: number) => new Intl.NumberFormat('en-US').format(n) + ' DZD';
 

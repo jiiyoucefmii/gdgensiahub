@@ -6,7 +6,7 @@ import type { Asset, EventDetail } from '../../../shared/types';
 import { confirmDialog, cssVar, Dialog, Field, Icon, IconButton } from '../../components/ui';
 import { api, errMsg } from '../../lib/api';
 import { useMut, useResource } from '../../lib/queries';
-import { canLead, useCurrentUser } from '../../lib/session';
+import { canLead, useCurrentUser, useCanEdit } from '../../lib/session';
 import { toast } from '../../lib/toast';
 
 const loadedFonts = new Set<string>();
@@ -96,6 +96,7 @@ export function BrandKitTab({ event }: { event: EventDetail }) {
 
 export function AssetSection({ kind, assets, onAdd, loading }: { kind: AssetKind; assets: Asset[]; onAdd: () => void; loading?: boolean }) {
   const k = ASSET_KINDS.find((x) => x.id === kind)!;
+  const canEdit = useCanEdit('assets');
   return (
     <section className="col" style={{ gap: 10 }}>
       <div className="row">
@@ -103,10 +104,12 @@ export function AssetSection({ kind, assets, onAdd, loading }: { kind: AssetKind
         <h4 className="grow">
           {k.plural} {assets.length > 0 && <span className="faint">· {assets.length}</span>}
         </h4>
-        <button className="btn text small" onClick={onAdd}>
-          <Icon name="add" />
-          Add {k.label.toLowerCase()}
-        </button>
+        {canEdit && (
+          <button className="btn text small" onClick={onAdd}>
+            <Icon name="add" />
+            Add {k.label.toLowerCase()}
+          </button>
+        )}
       </div>
       {assets.length ? <AssetGrid assets={assets} /> : !loading && <p className="small faint" style={{ paddingLeft: 32 }}>Nothing yet.</p>}
     </section>
@@ -154,6 +157,8 @@ export function AssetGrid({ assets }: { assets: Asset[] }) {
 
 function AssetMenu({ a }: { a: Asset }) {
   const del = useMut(() => api.del(`/assets/${a.id}`), { invalidate: ['assets'], success: 'Asset removed' });
+  const canEdit = useCanEdit('assets');
+  if (!canEdit) return null;
   return <IconButton icon="delete" size="xs" label="Remove" onClick={async () => (await confirmDialog({ title: `Remove “${a.name}”?`, confirm: 'Remove', danger: true })) && del.mutate(undefined)} />;
 }
 

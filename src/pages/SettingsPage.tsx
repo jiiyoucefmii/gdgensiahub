@@ -3,7 +3,7 @@ import { CLUB, deptById } from '../../shared/constants';
 import { Avatar, Field, Icon } from '../components/ui';
 import { api } from '../lib/api';
 import { useCalendarLink, useMut, usePoints } from '../lib/queries';
-import { POINTS } from '../../shared/constants';
+import { POINTS, ROLES } from '../../shared/constants';
 import { useCurrentUser } from '../lib/session';
 import { ChangePasswordForm } from './AuthPages';
 import { toast } from '../lib/toast';
@@ -63,7 +63,7 @@ export function SettingsPage() {
                 <input className="input" value={me.email} disabled />
               </Field>
               <Field label="Department & role" hint="Assigned by the admin.">
-                <input className="input" value={`${deptById(me.department)?.name ?? 'No department'} · ${me.role}`} disabled />
+                <input className="input" value={`${deptById(me.department)?.name ?? 'No department'} · ${ROLES.find((r) => r.id === me.role)?.label}`} disabled />
               </Field>
             </div>
             <div className="row" style={{ justifyContent: 'flex-end' }}>

@@ -87,7 +87,9 @@ eventsRouter.patch('/events/:id', (req, res) => {
   const before = sql.get('SELECT * FROM events WHERE id = ?', id);
   if (!before) throw notFound('Event');
   const body = parsePatch(zEventFields.extend({ archived: z.boolean() }), req.body);
-  if (body.archived !== undefined && !canLead(req.user)) throw forbidden();
+  // Managers and super admins edit events; External Relations may also set the sponsoring file.
+  const onlyFile = Object.keys(body).every((k) => k === 'sponsoringFileUrl');
+  if (!canLead(req.user) && !(onlyFile && req.user!.department === 'ext')) throw forbidden('Only managers and super admins can edit the event.');
   sql.update('events', id, {
     name: body.name,
     type: body.type,

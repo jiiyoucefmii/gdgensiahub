@@ -10,7 +10,9 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const DB_FILE = process.env.DB_FILE ?? path.join(DATA_DIR, 'hub.sqlite');
 export const db = new DatabaseSync(DB_FILE);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+// WAL needs a local disk. On Azure App Service /home is a network share, so use a rollback journal there.
+const JOURNAL = process.env.WEBSITE_SITE_NAME ? 'DELETE' : 'WAL';
+db.exec(`PRAGMA busy_timeout = 5000; PRAGMA journal_mode = ${JOURNAL}; PRAGMA foreign_keys = ON;`);
 
 const NOW = `(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`;
 

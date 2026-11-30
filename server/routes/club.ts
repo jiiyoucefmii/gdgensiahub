@@ -251,7 +251,8 @@ clubRouter.post('/events/:id/duplicate', (req, res) => {
 const canScore = (u: any) => canLead(u, 'hr');
 
 clubRouter.get('/events/:id/attendance', (req, res) => {
-  res.json(sql.all('SELECT user_id AS userId, status FROM attendance WHERE event_id = ?', intParam(req.params.id)));
+  const rows = sql.all<{ userId: number }>('SELECT user_id AS userId, status FROM attendance WHERE event_id = ?', intParam(req.params.id));
+  res.json(canLead(req.user) ? rows : rows.filter((r) => r.userId === req.user!.id));
 });
 
 clubRouter.put('/events/:id/attendance', (req, res) => {

@@ -34,8 +34,9 @@ export function logActivity(eventId: number | null, userId: number | null | unde
   sql.insert('activity', { event_id: eventId, user_id: userId ?? null, summary, link });
 }
 
+/** Department leads: its managers, plus a super admin who also heads it. */
 export const managersOf = (dept: DeptId): number[] =>
-  sql.all<{ id: number }>(`SELECT id FROM users WHERE active = 1 AND role = 'manager' AND department = ?`, dept).map((r) => r.id);
+  sql.all<{ id: number }>(`SELECT id FROM users WHERE active = 1 AND role IN ('manager','admin') AND department = ?`, dept).map((r) => r.id);
 
 export const membersOf = (dept: DeptId): number[] =>
   sql.all<{ id: number }>(`SELECT id FROM users WHERE active = 1 AND department = ?`, dept).map((r) => r.id);

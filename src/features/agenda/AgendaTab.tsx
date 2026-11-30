@@ -6,10 +6,11 @@ import { Avatar, confirmDialog, cssVar, DeptTag, Dialog, Empty, Field, Icon } fr
 import { api } from '../../lib/api';
 import { addDays, fmtDate } from '../../lib/format';
 import { useMut, useResource, useUserMap } from '../../lib/queries';
-import { canLead, useCurrentUser } from '../../lib/session';
+import { canLead, useCurrentUser, useCanEdit } from '../../lib/session';
 
 export function AgendaTab({ event }: { event: EventDetail }) {
   const me = useCurrentUser();
+  const canEdit = useCanEdit('agenda');
   const users = useUserMap();
   const { data: slots = [] } = useResource('agenda', event.id);
   const days: string[] = [];
@@ -56,10 +57,12 @@ export function AgendaTab({ event }: { event: EventDetail }) {
               Mark run of show final
             </button>
           ))}
-        <button className="btn tonal" onClick={() => setEditing('new')}>
-          <Icon name="add" />
-          Add slot
-        </button>
+        {canEdit && (
+          <button className="btn tonal" onClick={() => setEditing('new')}>
+            <Icon name="add" />
+            Add slot
+          </button>
+        )}
       </div>
 
       {days.length > 1 && (
@@ -74,14 +77,14 @@ export function AgendaTab({ event }: { event: EventDetail }) {
       )}
 
       {list.length === 0 ? (
-        <Empty icon="view_timeline" title="Nothing planned for this day" body="Add check-in, opening ceremony, talks, meals, judging…" action={<button className="btn" onClick={() => setEditing('new')}>Add the first slot</button>} />
+        <Empty icon="view_timeline" title="Nothing planned for this day" body="Add check-in, opening ceremony, talks, meals, judging…" action={canEdit ? <button className="btn" onClick={() => setEditing('new')}>Add the first slot</button> : undefined} />
       ) : (
         <div className="col" style={{ gap: 2 }}>
           {list.map((s) => {
             const k = AGENDA_KINDS.find((x) => x.id === s.kind)!;
             const owner = s.ownerId ? users.get(s.ownerId) : null;
             return (
-              <div key={s.id} className="agenda-slot" style={cssVar('--c', k.color)} onClick={() => setEditing(s)}>
+              <div key={s.id} className="agenda-slot" style={cssVar('--c', k.color)} onClick={() => canEdit && setEditing(s)}>
                 <div className="time col" style={{ gap: 0 }}>
                   <span className="strong">{s.startTime}</span>
                   <span className="small faint">{s.endTime}</span>

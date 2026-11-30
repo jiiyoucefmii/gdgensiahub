@@ -84,7 +84,7 @@ export function Shell({ user, children }: { user: User; children: ReactNode }) {
               <h3 style={{ fontWeight: 400 }}>{user.name}</h3>
               <span className="muted small">{user.email}</span>
               <span className="tag" style={cssVar('--c', myDept?.color ?? '#5F6368')}>
-                {user.role === 'admin' ? 'Admin' : user.role === 'manager' ? `${myDept?.name} manager` : myDept?.name}
+                {user.role === 'admin' ? 'Super admin' : user.role === 'manager' ? `${myDept?.name} manager` : myDept?.name}
               </span>
             </div>
             <div className="menu-sep" />

@@ -5,10 +5,11 @@ import { confirmDialog, cssVar, Empty, Icon, IconButton } from '../../components
 import { api } from '../../lib/api';
 import { money, pct } from '../../lib/format';
 import { useMut, useResource } from '../../lib/queries';
-import { canLead, useCurrentUser } from '../../lib/session';
+import { canLead, useCurrentUser, useCanEdit } from '../../lib/session';
 
 export function BudgetTab({ event }: { event: EventDetail }) {
   const me = useCurrentUser();
+  const canEdit = useCanEdit('needs');
   const { data: needs = [] } = useResource('needs', event.id);
   const funded = event.gates.find((g) => g.id === 'funding')!.done;
   const approved = event.gates.find((g) => g.id === 'needs')!.done;
@@ -116,9 +117,12 @@ export function BudgetTab({ event }: { event: EventDetail }) {
           ))}
       </div>
 
-      {NEED_CATEGORIES.map((c) => (
-        <CategoryTable key={c.id} category={c.id} needs={needs.filter((n) => n.category === c.id)} onAdd={() => add.mutate(c.id)} />
-      ))}
+      {!canEdit && <p className="small muted">View only — Events & Logistics edits this list.</p>}
+      <fieldset disabled={!canEdit} className="plain col" style={{ gap: 16 }}>
+        {NEED_CATEGORIES.map((c) => (
+          <CategoryTable key={c.id} category={c.id} needs={needs.filter((n) => n.category === c.id)} onAdd={() => add.mutate(c.id)} />
+        ))}
+      </fieldset>
       {needs.length === 0 && <Empty icon="checklist" title="Start the list of needs" body="Printables, T-shirts, food, prizes… add a line in any category above." />}
     </div>
   );

@@ -94,6 +94,26 @@ The demo database and uploaded files live in the function's temporary `/tmp` fil
 function restarts or redeploys. Netlify function instances cannot share data, so use it only for demonstrations.
 Live WebSocket updates are replaced by 10-second polling in Netlify builds.
 
+## Azure (live deployment)
+
+The hub runs at **https://gdg-ensia-hub.azurewebsites.net** (App Service `gdg-ensia-hub`, resource group `GDG`,
+plan `asp-technocraft-live`).
+
+- Redeploy after changes: `powershell -File scripts/deploy-azure.ps1` (needs `az login`).
+- Data (database, uploads, 7 daily backups) is in `/home/data` on the app and survives redeploys and restarts.
+- Keep it on **one instance**: the database is SQLite. Do not scale out.
+- Settings: `NODE_ENV`, `DATA_DIR`, `APP_URL`, `TZ`, `SUPER_ADMINS`; startup command `node server.mjs`;
+  Always On and WebSockets enabled.
+- `SUPER_ADMINS` (`email|Name|Title|department`, separated by `;`) creates missing super admins with random
+  temporary passwords in `/home/data/initial-passwords.txt`, deleted once all have chosen their own.
+
+### Who can change what
+
+Everyone can read the workspace. Super admins can change everything. Each department workspace (sponsors, needs and
+agenda, brand kit, content, communications) is edited by its own department; External Relations can also add brand
+assets. Tasks are fully managed by their department manager or creator; the assignee updates progress. Rules live
+in `shared/permissions.ts` and are checked by `npm run test:rbac` (with the dev server running on demo data).
+
 ## How it is built
 
 ```

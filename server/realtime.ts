@@ -49,8 +49,11 @@ export function attachRealtime(server: Server) {
 
   server.on('upgrade', (req, socket, head) => {
     if (!req.url?.startsWith('/ws')) return;
-    const user = userFromCookieHeader(req.headers.cookie);
-    if (!user) {
+    // Browsers always send Origin: refuse pages from other sites.
+    const origin = req.headers.origin;
+    const sameSite = !origin || URL.parse(origin)?.host === req.headers.host;
+    const user = sameSite ? userFromCookieHeader(req.headers.cookie) : null;
+    if (!user || user.must_change_password) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       socket.destroy();
       return;

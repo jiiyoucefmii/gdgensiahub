@@ -6,8 +6,10 @@ import { Avatar, confirmDialog, cssVar, Dialog, Empty, Field, Icon } from '../..
 import { api } from '../../lib/api';
 import { dueLabel, money, pct } from '../../lib/format';
 import { useEventSponsors, useMut, useSponsorDirectory, useUserMap } from '../../lib/queries';
+import { useCanEdit } from '../../lib/session';
 
 export function SponsorsTab({ event }: { event: EventDetail }) {
+  const canEdit = useCanEdit('sponsors');
   const { data: pipeline = [] } = useEventSponsors(event.id);
   const [open, setOpen] = useState<EventSponsor | null>(null);
   const [adding, setAdding] = useState<SponsorStage | null>(null);
@@ -97,7 +99,7 @@ export function SponsorsTab({ event }: { event: EventDetail }) {
                 setOver(null);
                 const id = Number(e.dataTransfer.getData('text/sponsor'));
                 const cur = pipeline.find((p) => p.id === id);
-                if (cur && cur.stage !== s.id) move.mutate({ id, stage: s.id });
+                if (canEdit && cur && cur.stage !== s.id) move.mutate({ id, stage: s.id });
               }}
             >
               <div className="kcol-head" title={s.hint}>
@@ -107,12 +109,14 @@ export function SponsorsTab({ event }: { event: EventDetail }) {
               </div>
               {total > 0 && <span className="small faint" style={{ padding: '0 8px' }}>{money(total)}</span>}
               {list.map((p) => (
-                <SponsorCard key={p.id} p={p} onOpen={() => setOpen(p)} />
+                <SponsorCard key={p.id} p={p} onOpen={() => canEdit && setOpen(p)} />
               ))}
-              <button className="btn text small" style={{ alignSelf: 'flex-start' }} onClick={() => setAdding(s.id)}>
-                <Icon name="add" />
-                Add sponsor
-              </button>
+              {canEdit && (
+                <button className="btn text small" style={{ alignSelf: 'flex-start' }} onClick={() => setAdding(s.id)}>
+                  <Icon name="add" />
+                  Add sponsor
+                </button>
+              )}
             </div>
           );
         })}

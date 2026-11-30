@@ -1,7 +1,8 @@
 // Department workspaces that are simple lists per event:
 // needs & budget (Logistics), brand kit (Design), content (Media),
 // communications (HR) and agenda (Logistics). One generic CRUD factory.
-import { Router } from 'express';
+import { Router, type Request } from 'express';
+import { canEditArea, type Area } from '../../shared/permissions';
 import { z } from 'zod';
 import {
   AGENDA_KINDS,
@@ -15,7 +16,7 @@ import {
   NEED_STATUSES,
 } from '../../shared/constants';
 import { nowIso, sql } from '../db';
-import { HttpError, intParam, notFound, parse, parsePatch, zDate, zDateTime, zId, zTime, zUrl } from '../http';
+import { forbidden, HttpError, intParam, notFound, parse, parsePatch, zDate, zDateTime, zId, zTime, zUrl } from '../http';
 import { toAgenda, toAsset, toComm, toContent, toNeed } from '../mappers';
 import { logActivity } from '../notify';
 import { changed } from '../realtime';
@@ -167,7 +168,12 @@ for (const r of RESOURCES) {
     );
   });
 
+  const allow = (req: Request) => {
+    if (!canEditArea(req.user!, r.path as Area)) throw forbidden('Only the owning department can change this. You can view it.');
+  };
+
   resourcesRouter.post(`/${r.path}`, (req, res) => {
+    allow(req);
     const body = parse(r.schema.extend({ eventId: r.clubWide ? zId.nullable() : zId }), req.body) as Record<string, any>;
     if (body.eventId && !sql.get('SELECT id FROM events WHERE id = ?', body.eventId)) throw notFound('Event');
     if (r.path === 'agenda' && body.endTime <= body.startTime) throw new HttpError(400, 'The slot must end after it starts.');
@@ -181,6 +187,7 @@ for (const r of RESOURCES) {
   });
 
   resourcesRouter.patch(`/${r.path}/:id`, (req, res) => {
+    allow(req);
     const id = intParam(req.params.id);
     const before = sql.get(`SELECT * FROM ${r.table} WHERE id = ?`, id);
     if (!before) throw notFound();
@@ -200,6 +207,7 @@ for (const r of RESOURCES) {
   });
 
   resourcesRouter.delete(`/${r.path}/:id`, (req, res) => {
+    allow(req);
     sql.run(`DELETE FROM ${r.table} WHERE id = ?`, intParam(req.params.id));
     changed(r.scope, 'events');
     res.json({ ok: true });
@@ -211,6 +219,7 @@ resourcesRouter.post('/content/:id/request-design', (req, res) => {
   const id = intParam(req.params.id);
   const item = sql.get('SELECT * FROM content_items WHERE id = ?', id);
   if (!item) throw notFound('Content');
+  if (!canEditArea(req.user!, 'content')) throw forbidden('Only Media can send design requests from the content plan.');
   if (item.design_task_id && sql.get(`SELECT id FROM tasks WHERE id = ? AND status <> 'done'`, item.design_task_id))
     throw new HttpError(409, 'A design request is already open for this item.');
   const body = parse(
