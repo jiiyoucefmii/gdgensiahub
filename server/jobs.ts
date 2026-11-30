@@ -2,6 +2,7 @@
 // Each reminder is recorded in job_log so it is sent exactly once,
 // even if the server restarts.
 import { deptById } from '../shared/constants';
+import { backupDatabase } from './backup';
 import { sql, today } from './db';
 import { layout, sendMail } from './mailer';
 import { managersOf, notify } from './notify';
@@ -66,6 +67,7 @@ export function startJobs() {
     try {
       runReminders();
       runDigest();
+      backupDatabase();
     } catch (e) {
       console.error('Background job failed:', e);
     }

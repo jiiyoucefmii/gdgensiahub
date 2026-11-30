@@ -93,7 +93,7 @@ export const deptById = (id: string | null | undefined): Department | undefined 
 // ---------------------------------------------------------------- roles
 export type Role = 'admin' | 'manager' | 'member';
 export const ROLES: { id: Role; label: string; description: string }[] = [
-  { id: 'admin', label: 'Admin', description: 'Club president. Manages accounts and every event.' },
+  { id: 'admin', label: 'Super admin', description: 'Full control: creates accounts and passwords, manages every event and department.' },
   { id: 'manager', label: 'Department manager', description: 'Leads a department and validates its milestones.' },
   { id: 'member', label: 'Member', description: 'Works on tasks, boards and content.' },
 ];

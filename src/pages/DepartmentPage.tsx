@@ -10,7 +10,7 @@ import { api } from '../lib/api';
 import { dueLabel, money } from '../lib/format';
 import { useEvents, useResource, useTasks, useUsers } from '../lib/queries';
 import { useQuery } from '@tanstack/react-query';
-import { isLead, useCurrentUser } from '../lib/session';
+import { isLead, useCurrentUser, useCanEdit } from '../lib/session';
 import { Workload } from '../features/club/Workload';
 import { PointsPanel } from '../features/club/PointsPanel';
 import type { EventSponsor } from '../../shared/types';
@@ -67,9 +67,9 @@ export function DepartmentPage() {
                   <span className="ellipsis">{u.name}</span>
                   <span className="small faint ellipsis">{u.title || u.email}</span>
                 </span>
-                {u.role === 'manager' && (
+                {u.role !== 'member' && (
                   <span className="tag" style={cssVar('--c', dept.color)}>
-                    Manager
+                    {u.role === 'admin' ? 'Super admin' : 'Manager'}
                   </span>
                 )}
                 <span className="small faint">{open.filter((t) => t.assigneeId === u.id).length} open</span>
@@ -162,15 +162,18 @@ function DeptSpecial({ dept, eventNames }: { dept: DeptId; eventNames: Map<numbe
 function ClubBrand() {
   const { data: club = [] } = useResource('assets', 'club');
   const [adding, setAdding] = useState(false);
+  const canEdit = useCanEdit('assets');
   return (
     <div className="card">
       <div className="card-title">
         <Icon name="corporate_fare" style={{ color: 'var(--g-red)' }} />
         <h3>Club brand library</h3>
-        <button className="btn text small" onClick={() => setAdding(true)}>
-          <Icon name="add" />
-          Add
-        </button>
+        {canEdit && (
+          <button className="btn text small" onClick={() => setAdding(true)}>
+            <Icon name="add" />
+            Add
+          </button>
+        )}
       </div>
       <p className="small faint" style={{ marginTop: -8, marginBottom: 12 }}>
         GDG on Campus ENSIA logos, colors, fonts and templates shared by every event. Each event also has its own brand kit.

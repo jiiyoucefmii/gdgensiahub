@@ -20,7 +20,7 @@ export function MembersPage() {
   const isAdmin = me.role === 'admin';
   const visible = users.filter((u) => (showInactive || u.active) && (!q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())));
   const groups: { id: DeptId | 'board'; name: string; color: string; icon: string; list: User[] }[] = [
-    { id: 'board', name: 'Club admin', color: '#4285F4', icon: 'shield_person', list: visible.filter((u) => u.role === 'admin') },
+    { id: 'board', name: 'Super admins', color: '#4285F4', icon: 'shield_person', list: visible.filter((u) => u.role === 'admin') },
     ...DEPARTMENTS.map((d) => ({ id: d.id, name: d.name, color: d.color, icon: d.icon, list: visible.filter((u) => u.role !== 'admin' && u.department === d.id) })),
   ];
 
@@ -31,7 +31,7 @@ export function MembersPage() {
           <h1>Members</h1>
           <p className="muted">
             {users.filter((u) => u.active).length} active members.
-            {isAdmin ? ' You create every account with the school email and a first password — members choose their own password at first sign-in.' : ' Only the admin can add members.'}
+            {isAdmin ? ' You create every account with the school email and a first password — members choose their own password at first sign-in.' : ' Only super admins can add accounts.'}
           </p>
         </div>
         <input className="input" style={{ width: 240 }} placeholder="Search members" value={q} onChange={(e) => setQ(e.target.value)} />

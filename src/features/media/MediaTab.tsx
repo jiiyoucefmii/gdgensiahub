@@ -7,11 +7,13 @@ import { Avatar, confirmDialog, cssVar, Dialog, Empty, Field, Icon, IconButton }
 import { api } from '../../lib/api';
 import { addDays, fmtDate, isoOf, parseDay, todayIso } from '../../lib/format';
 import { useMut, useResource, useTask, useUserMap } from '../../lib/queries';
+import { useCanEdit } from '../../lib/session';
 
 const statusOf = (id: string) => CONTENT_STATUSES.find((s) => s.id === id)!;
 const typeOf = (id: string) => CONTENT_TYPES.find((t) => t.id === id)!;
 
 export function MediaTab({ event }: { event: EventDetail }) {
+  const canEdit = useCanEdit('content');
   const [params, setParams] = useSearchParams();
   const { data: items = [] } = useResource('content', event.id);
   const [view, setView] = useState<'calendar' | 'pipeline'>('calendar');
@@ -73,7 +75,7 @@ export function MediaTab({ event }: { event: EventDetail }) {
             Pipeline
           </button>
         </div>
-        <button
+        {canEdit && <button
           className="btn"
           onClick={() => {
             setNewDate(null);
@@ -82,7 +84,7 @@ export function MediaTab({ event }: { event: EventDetail }) {
         >
           <Icon name="add" />
           New content
-        </button>
+        </button>}
       </div>
 
       {view === 'calendar' ? (
@@ -90,16 +92,21 @@ export function MediaTab({ event }: { event: EventDetail }) {
           items={items}
           eventDays={[event.startDate, event.endDate]}
           onOpen={setEditing}
-          onNew={(d) => {
+          onNew={canEdit ? (d) => {
             setNewDate(d);
             setEditing('new');
-          }}
+          } : undefined}
         />
       ) : (
         <ContentPipeline items={items} onOpen={setEditing} />
       )}
 
-      {editing && <ContentDialog eventId={event.id} item={editing === 'new' ? null : (items.find((i) => i.id === editing.id) ?? editing)} defaultDate={newDate} onClose={() => setEditing(null)} />}
+      {editing && editing !== 'new' && !canEdit && (
+        <Dialog title={editing.title} icon="visibility" onClose={() => setEditing(null)}>
+          <p className="muted" style={{ whiteSpace: 'pre-wrap', paddingBottom: 20 }}>{editing.caption || 'No caption yet.'}</p>
+        </Dialog>
+      )}
+      {editing && canEdit && <ContentDialog eventId={event.id} item={editing === 'new' ? null : (items.find((i) => i.id === editing.id) ?? editing)} defaultDate={newDate} onClose={() => setEditing(null)} />}
     </div>
   );
 }

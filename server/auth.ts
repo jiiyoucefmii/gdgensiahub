@@ -141,11 +141,14 @@ export function authenticate(req: Request, _res: Response, next: NextFunction) {
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.user) return res.status(401).json({ error: 'Please sign in.' });
+  // A temporary password only allows replacing it.
+  if (req.user.must_change_password && !req.originalUrl.startsWith('/api/auth/'))
+    return res.status(403).json({ error: 'Choose your own password first.' });
   next();
 }
 
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Only the admin can do this.' });
+  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Only a super admin can do this.' });
   next();
 }
 

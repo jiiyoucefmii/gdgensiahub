@@ -3,6 +3,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { DEPT_IDS } from '../../shared/constants';
+import { canAssignIn } from '../../shared/permissions';
 import type { BoardItem } from '../../shared/types';
 import { nowIso, sql, tx } from '../db';
 import { forbidden, intParam, notFound, parse, zDate, zId } from '../http';
@@ -162,6 +163,8 @@ boardRouter.post('/board/items/:id/convert', (req, res) => {
     }),
     req.body,
   );
+  if (body.assigneeId && body.assigneeId !== req.user!.id && !canAssignIn(req.user!, body.department))
+    throw forbidden('Only that department’s manager can assign this task to someone else.');
   const taskId = createTask(
     {
       eventId: item.event_id,

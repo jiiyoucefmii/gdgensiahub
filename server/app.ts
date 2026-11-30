@@ -19,7 +19,7 @@ export function createApp({ serveWebApp = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
   // Behind Netlify's proxy the client IP comes from X-Forwarded-For; elsewhere only trust a local proxy.
-  app.set('trust proxy', process.env.NETLIFY ? true : 'loopback');
+  app.set('trust proxy', process.env.NETLIFY ? true : process.env.WEBSITE_SITE_NAME ? 1 : 'loopback');
   app.use(express.json({ limit: '2mb' }));
   app.use(authenticate);
 

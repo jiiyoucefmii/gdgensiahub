@@ -7,7 +7,8 @@ import { Avatar, confirmDialog, cssVar, DeptTag, Due, Icon, IconButton, MenuItem
 import { api } from '../../lib/api';
 import { timeAgo } from '../../lib/format';
 import { useMut, useTask, useTasks, useUserMap } from '../../lib/queries';
-import { isLead, useCurrentUser } from '../../lib/session';
+import { useCurrentUser } from '../../lib/session';
+import { canManageTask } from '../../../shared/permissions';
 import { SimpleTaskBody } from './SimpleTaskBody';
 import { toast } from '../../lib/toast';
 
@@ -17,7 +18,7 @@ export function TaskDrawer({ id, onClose }: { id: number; onClose: () => void })
   const { data: task, isLoading, error } = useTask(id);
   const me = useCurrentUser();
   // Members see a simple view of work assigned to them; leaders (and authors) get every field.
-  const fullView = (t: TaskDetail) => isLead(me) || t.createdBy === me.id;
+  const fullView = (t: TaskDetail) => canManageTask(me, t);
   return (
     <Sheet
       onClose={onClose}
@@ -61,7 +62,7 @@ function DrawerActions({ task, onClose, simple }: { task: TaskDetail; onClose: (
           toast('Link copied');
         }}
       />
-      {(me.role !== 'member' || task.createdBy === me.id) && (
+      {canManageTask(me, task) && (
         <IconButton
           icon="delete"
           label="Delete task"

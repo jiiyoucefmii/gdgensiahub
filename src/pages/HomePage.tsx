@@ -55,7 +55,7 @@ function LeadHome() {
           </h1>
           <p className="muted">
             {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
-            {dept ? ` · ${me.role === 'manager' ? 'Manager, ' : ''}${dept.name}` : me.role === 'admin' ? ' · Club admin' : ''}
+            {dept ? ` · ${me.role === 'manager' ? 'Manager, ' : ''}${dept.name}` : me.role === 'admin' ? ' · Super admin' : ''}
           </p>
         </div>
         <button className="btn outlined" onClick={() => setAnnounce(true)}>

@@ -12,10 +12,12 @@
     "dev:api": "tsx watch --clear-screen=false server/index.ts",
     "dev:web": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build:azure": "node scripts/build-azure.mjs",
     "start": "cross-env NODE_ENV=production tsx server/index.ts",
     "seed:demo": "tsx server/seed-demo.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:flow": "node tests/flow.test.mjs"
+    "test:flow": "node tests/flow.test.mjs",
+    "test:rbac": "node tests/rbac.test.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.2",
@@ -39,6 +41,7 @@
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.0",
     "concurrently": "^10.0.7",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"
   }

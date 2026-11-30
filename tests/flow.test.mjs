@@ -4,7 +4,8 @@ const RUN = Date.now().toString(36);
 import { createRequire } from 'node:module';
 const require = createRequire(process.cwd() + '/package.json');
 const WebSocket = require('ws');
-const B = 'http://localhost:5173/api';
+const ORIGIN = process.env.BASE ?? 'http://localhost:5173';
+const B = ORIGIN + '/api';
 const PW = 'Demo-ensia-2026';
 let failures = 0;
 const ok = (cond, msg) => {
@@ -28,12 +29,12 @@ const media = await login('adam.belkacem@ensia.edu.dz');
 const member = await login('lina.cherif@ensia.edu.dz');
 
 // Realtime: media member listens for notifications
-const ws = new WebSocket('ws://localhost:5173/ws', { headers: { cookie: media.cookie } });
+const ws = new WebSocket(ORIGIN.replace('http', 'ws') + '/ws', { headers: { cookie: media.cookie } });
 const msgs = [];
 ws.on('message', (m) => msgs.push(JSON.parse(m)));
 await new Promise((r) => ws.on('open', r));
 ok(true, 'websocket connects with session cookie');
-const anon = new WebSocket('ws://localhost:5173/ws');
+const anon = new WebSocket(ORIGIN.replace('http', 'ws') + '/ws');
 const anonResult = await new Promise((r) => {
   anon.on('error', () => r('rejected'));
   anon.on('open', () => r('open'));
@@ -90,6 +91,7 @@ const req = await media.call('POST', `/content/${content.id}/request-design`, { 
 ok(req.status === 200 && req.data.task.department === 'design' && req.data.task.kind === 'request', 'Request design creates a Design request task');
 ok(req.data.content.status === 'waiting_design', 'content moves to "Waiting on Design"');
 msgs.length = 0;
+await design.call('PATCH', `/tasks/${req.data.task.id}`, { assigneeId: design.user.id });
 await design.call('PATCH', `/tasks/${req.data.task.id}`, { status: 'done' });
 await new Promise((r) => setTimeout(r, 300));
 const after = (await media.call('GET', `/content?eventId=${E}`)).data.find((c) => c.id === content.id);
@@ -149,10 +151,10 @@ await admin.call('DELETE', `/playbook/extras/${pb.data.id}`);
 await admin.call('DELETE', `/events/${dup.data.id}`);
 
 const cal = (await media.call('POST', '/me/calendar')).data.url;
-const ics = await fetch(cal.replace(/^https?:\/\/[^/]+/, 'http://localhost:5173'));
+const ics = await fetch(cal.replace(/^https?:\/\/[^/]+/, ORIGIN));
 const icsText = await ics.text();
 ok(ics.status === 200 && icsText.startsWith('BEGIN:VCALENDAR') && icsText.includes('BEGIN:VEVENT'), 'personal calendar feed works');
-ok((await fetch('http://localhost:5173/api/calendar/not-a-real-token-1234567890.ics')).status === 404, 'calendar feed refuses unknown tokens');
+ok((await fetch(B + '/calendar/not-a-real-token-1234567890.ics')).status === 404, 'calendar feed refuses unknown tokens');
 const work = (await media.call('GET', '/me/work')).data;
 ok(Array.isArray(work.waitingOn), 'my work explains what blocked tasks wait on');
 

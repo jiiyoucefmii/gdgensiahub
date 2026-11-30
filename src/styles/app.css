@@ -2015,3 +2015,10 @@ select.cell-input {
   background: color-mix(in srgb, var(--c) 12%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
 }
+
+fieldset.plain {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

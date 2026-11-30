@@ -6,8 +6,10 @@ import { Avatar, confirmDialog, cssVar, Dialog, Empty, Field, Icon } from '../..
 import { api } from '../../lib/api';
 import { dueLabel } from '../../lib/format';
 import { useMut, useResource, useUserMap } from '../../lib/queries';
+import { useCanEdit } from '../../lib/session';
 
 export function CommsTab({ event }: { event: EventDetail }) {
+  const canEdit = useCanEdit('comms');
   const { data: comms = [] } = useResource('comms', event.id);
   const { data: assets = [] } = useResource('assets', event.id);
   const [editing, setEditing] = useState<Comm | 'new' | null>(null);
@@ -34,10 +36,12 @@ export function CommsTab({ event }: { event: EventDetail }) {
       )}
       <div className="row">
         <h3 className="grow">Forms, emails & invitations</h3>
-        <button className="btn" onClick={() => setEditing('new')}>
-          <Icon name="add" />
-          New
-        </button>
+        {canEdit && (
+          <button className="btn" onClick={() => setEditing('new')}>
+            <Icon name="add" />
+            New
+          </button>
+        )}
       </div>
       {comms.length === 0 && <Empty icon="mail" title="Nothing yet" body="Registration form, acceptance emails, invitations to mentors and judges, certificates… track them all here." />}
       <div className="grid auto">
@@ -46,7 +50,7 @@ export function CommsTab({ event }: { event: EventDetail }) {
           const s = COMM_STATUSES.find((x) => x.id === c.status)!;
           const due = c.sendDate ? dueLabel(c.sendDate, c.status === 'sent') : null;
           return (
-            <div key={c.id} className="card click col" style={{ gap: 10 }} onClick={() => setEditing(c)}>
+            <div key={c.id} className="card click col" style={{ gap: 10 }} onClick={() => canEdit && setEditing(c)}>
               <div className="row">
                 <span className="dept-icon md" style={cssVar('--c', '#A142F4')}>
                   <Icon name={k.icon} />

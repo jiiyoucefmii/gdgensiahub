@@ -17,6 +17,7 @@ import {
   validatePasswordStrength,
   verifyPassword,
 } from '../auth';
+import { clearInitialPasswords } from '../bootstrap';
 import { sql } from '../db';
 import { HttpError, intParam, notFound, parse } from '../http';
 import { toUser } from '../mappers';
@@ -44,6 +45,7 @@ authRouter.get('/setup', (_req, res) => {
 });
 
 authRouter.post('/setup', (req, res) => {
+  if (process.env.SUPER_ADMINS) throw new HttpError(403, 'Accounts are created by the super admins.');
   if (userCount() > 0) throw new HttpError(409, 'The workspace is already set up.');
   const body = parse(z.object({ name: z.string().trim().min(2).max(80), email: zEmail, password: zPassword }), req.body);
   const id = sql.insert('users', {
@@ -63,7 +65,9 @@ authRouter.post('/setup', (req, res) => {
 // ---------------------------------------------------------------- sign in / out
 authRouter.post('/auth/login', (req, res) => {
   const body = parse(z.object({ email: z.string().trim().toLowerCase(), password: z.string() }), req.body);
-  const throttle = loginThrottle(`${body.email}|${req.ip}`);
+  // Azure appends the client port to X-Forwarded-For: strip it so attempts group per address.
+  const ip = (req.ip ?? '').replace(/^(\d+\.\d+\.\d+\.\d+):\d+$/, '$1').replace(/^\[(.+)\]:\d+$/, '$1');
+  const throttle = loginThrottle(`${body.email}|${ip}`);
   if (throttle.blocked) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
   const row = sql.get('SELECT * FROM users WHERE email = ?', body.email);
   if (!row || !verifyPassword(body.password, row.password_hash)) {
@@ -113,6 +117,7 @@ authRouter.post('/auth/password', requireAuth, (req, res) => {
   if (body.currentPassword === body.newPassword) throw new HttpError(400, 'Choose a password different from the current one.');
   sql.run('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', hashPassword(body.newPassword), row.id);
   destroyUserSessions(row.id, readCookie(req.headers.cookie, COOKIE) ?? undefined);
+  clearInitialPasswords();
   res.json({ user: toUser(sql.get('SELECT * FROM users WHERE id = ?', row.id)) });
 });
 
@@ -143,7 +148,7 @@ authRouter.post('/users', requireAuth, requireAdmin, (req, res) => {
     name: body.name,
     password_hash: hashPassword(body.password),
     role: body.role,
-    department: body.role === 'admin' ? body.department : body.department,
+    department: body.department,
     title: body.title,
     color: pickColor(body.email),
     must_change_password: 1,
@@ -170,11 +175,14 @@ authRouter.patch('/users/:id', requireAuth, (req, res) => {
     req.body,
   );
   if (!isAdmin && (body.role !== undefined || body.department !== undefined || body.active !== undefined))
-    throw new HttpError(403, 'Only the admin can change roles, departments or access.');
+    throw new HttpError(403, 'Only a super admin can change roles, departments or access.');
   const losingAdmin = target.role === 'admin' && ((body.role && body.role !== 'admin') || body.active === false);
   if (losingAdmin && sql.get<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE role='admin' AND active=1`)!.n <= 1)
-    throw new HttpError(400, 'The workspace needs at least one active admin.');
+    throw new HttpError(400, 'The workspace needs at least one active super admin.');
   if (body.active === false && id === req.user!.id) throw new HttpError(400, 'You cannot deactivate your own account.');
+  const role = body.role ?? target.role;
+  const department = body.department === undefined ? target.department : body.department;
+  if (role !== 'admin' && !department) throw new HttpError(400, 'Pick a department for managers and members.');
   sql.update('users', id, {
     name: body.name,
     title: body.title,

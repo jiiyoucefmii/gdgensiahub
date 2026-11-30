@@ -7,6 +7,8 @@ import { cssVar, Dialog, Field, Icon, IconButton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useEvents, useMut, useTasks } from '../../lib/queries';
 import { useCurrentUser } from '../../lib/session';
+import { toast } from '../../lib/toast';
+import { canAssignIn } from '../../../shared/permissions';
 
 export function NewTaskDialog({
   eventId: initialEvent,
@@ -90,7 +92,7 @@ export function NewTaskDialog({
         </Field>
         <Field label="Assignee">
           <div>
-            <UserPicker value={form.assigneeId} dept={form.department} onChange={(assigneeId) => setForm({ ...form, assigneeId })} placeholder="Let the manager assign" />
+            <UserPicker value={form.assigneeId} dept={form.department} onChange={(assigneeId) => (!assigneeId || assigneeId === me.id || canAssignIn(me, form.department) ? setForm({ ...form, assigneeId }) : toast('Only that department’s manager can assign others.'))} placeholder="Let the manager assign" />
           </div>
         </Field>
         <Field label="Due date">

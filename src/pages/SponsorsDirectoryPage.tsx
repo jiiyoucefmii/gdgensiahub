@@ -6,9 +6,10 @@ import { confirmDialog, cssVar, Dialog, Empty, Field, Icon } from '../components
 import { api } from '../lib/api';
 import { money } from '../lib/format';
 import { useMut, useSponsorDirectory } from '../lib/queries';
-import { canLead, useCurrentUser } from '../lib/session';
+import { canLead, useCurrentUser, useCanEdit } from '../lib/session';
 
 export function SponsorsDirectoryPage() {
+  const canEdit = useCanEdit('sponsors');
   const { data: sponsors = [] } = useSponsorDirectory();
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<Sponsor | 'new' | null>(null);
@@ -23,10 +24,12 @@ export function SponsorsDirectoryPage() {
           <p className="muted">Every company the club has contacted, with the contact person and the history across events. Reuse it for the next event.</p>
         </div>
         <input className="input" style={{ width: 240 }} placeholder="Search sponsors" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" onClick={() => setEditing('new')}>
-          <Icon name="add_business" />
-          Add sponsor
-        </button>
+        {canEdit && (
+          <button className="btn" onClick={() => setEditing('new')}>
+            <Icon name="add_business" />
+            Add sponsor
+          </button>
+        )}
       </div>
       {list.length === 0 ? (
         <Empty icon="handshake" title="No sponsors yet" body="Sponsors added in any event pipeline appear here automatically." />
@@ -43,7 +46,7 @@ export function SponsorsDirectoryPage() {
             </thead>
             <tbody>
               {list.map((s) => (
-                <tr key={s.id} className="click" onClick={() => setEditing(s)}>
+                <tr key={s.id} className="click" onClick={() => canEdit && setEditing(s)}>
                   <td>
                     <div className="col" style={{ gap: 0, padding: '6px 0' }}>
                       <span className="strong">{s.name}</span>

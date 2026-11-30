@@ -60,6 +60,7 @@ export function SimpleTaskBody({ task }: { task: TaskDetail }) {
         </div>
       )}
 
+      {assignee?.id === me.id && (
       <div className="big-status">
         {STEPS.map((s) => (
           <button key={s.id} className={`${status === s.id ? 'on' : ''} ${s.id === 'done' ? 'done' : ''}`} onClick={() => status !== s.id && patch.mutate({ status: s.id })}>
@@ -68,6 +69,10 @@ export function SimpleTaskBody({ task }: { task: TaskDetail }) {
           </button>
         ))}
       </div>
+      )}
+      {!assignee && task.department === me.department && (
+        <button className="btn" onClick={() => patch.mutate({ assigneeId: me.id })}>Take this task</button>
+      )}
 
       <section className="col" style={{ gap: 6 }}>
         <h4>What to do</h4>
@@ -89,6 +94,7 @@ export function SimpleTaskBody({ task }: { task: TaskDetail }) {
                 type="checkbox"
                 className="check"
                 checked={c.done}
+                disabled={assignee?.id !== me.id}
                 onChange={() => {
                   const next = list.map((x) => (x.id === c.id ? { ...x, done: !x.done } : x));
                   setList(next);

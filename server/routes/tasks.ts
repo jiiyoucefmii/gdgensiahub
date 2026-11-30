@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { DEPT_IDS, deptById } from '../../shared/constants';
+import { canAssignIn, canManageTask } from '../../shared/permissions';
 import type { TaskDetail } from '../../shared/types';
 import { nowIso, sql, tx } from '../db';
 import { forbidden, HttpError, intParam, notFound, parse, zDate, zId } from '../http';
@@ -126,6 +127,8 @@ export function createTask(input: z.infer<typeof zTaskCreate>, actorId: number) 
 
 tasksRouter.post('/tasks', (req, res) => {
   const body = parse(zTaskCreate, req.body);
+  if (body.assigneeId && body.assigneeId !== req.user!.id && !canAssignIn(req.user!, body.department))
+    throw forbidden('Only that department’s manager can assign this task to someone else.');
   const id = createTask(body, req.user!.id);
   changed('tasks', 'events');
   res.json(loadTask(id));
@@ -148,6 +151,14 @@ tasksRouter.patch('/tasks/:id', (req, res) => {
     }),
     req.body,
   );
+  const actor = req.user!;
+  if (!canManageTask(actor, { department: before.department, createdBy: before.created_by })) {
+    const sent = Object.entries(body).filter(([, v]) => v !== undefined).map(([k]) => k);
+    const mine = before.assignee_id === actor.id && sent.every((k) => k === 'status' || k === 'checklist');
+    // "Take it": a member picks up an unassigned task of their own department.
+    const taking = !before.assignee_id && before.department === actor.department && body.assigneeId === actor.id && sent.length === 1;
+    if (!mine && !taking) throw forbidden('You can only update the progress of tasks assigned to you.');
+  }
   sql.update('tasks', id, {
     department: body.department,
     title: body.title,
@@ -173,7 +184,7 @@ tasksRouter.delete('/tasks/:id', (req, res) => {
   const t = sql.get('SELECT * FROM tasks WHERE id = ?', id);
   if (!t) throw notFound('Task');
   const me = req.user!;
-  if (me.role === 'member' && t.created_by !== me.id) throw forbidden('Only managers or the task creator can delete a task.');
+  if (!canManageTask(me, { department: t.department, createdBy: t.created_by })) throw forbidden('Only the department manager or the task creator can delete a task.');
   sql.run('DELETE FROM tasks WHERE id = ?', id);
   sql.run('UPDATE board_items SET task_id = NULL WHERE task_id = ?', id);
   logActivity(t.event_id, me.id, `deleted “${t.title}”`);
@@ -184,7 +195,9 @@ tasksRouter.delete('/tasks/:id', (req, res) => {
 // Replace the full list of dependencies of a task (with cycle detection).
 tasksRouter.put('/tasks/:id/deps', (req, res) => {
   const id = intParam(req.params.id);
-  if (!sql.get('SELECT id FROM tasks WHERE id = ?', id)) throw notFound('Task');
+  const t = sql.get('SELECT department, created_by FROM tasks WHERE id = ?', id);
+  if (!t) throw notFound('Task');
+  if (!canManageTask(req.user!, { department: t.department, createdBy: t.created_by })) throw forbidden('Only the department manager can change dependencies.');
   const { dependsOn } = parse(z.object({ dependsOn: z.array(zId).max(50) }), req.body);
   tx(() => {
     sql.run('DELETE FROM task_deps WHERE task_id = ?', id);
