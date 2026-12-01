@@ -19,6 +19,7 @@ import type {
 
 export interface User {
   id: number;
+  infiniteAura: boolean;
   email: string;
   name: string;
   role: Role;
@@ -342,28 +343,29 @@ export interface RetroItem {
   text: string;
   userId: number | null;
   votes: number[];
-  playbookId: number | null;
+  playbookTaskId: number | null;
   createdAt: string;
 }
 
-export interface PlaybookExtra {
+export interface PlaybookTaskDef {
   id: number;
+  playbookId: number;
   dept: DeptId;
   title: string;
   description: string;
+  /** Days relative to the event: negative = before the start, 0 = event day, positive = after the end. */
   offsetDays: number;
-  types: EventType[];
   priority: Priority;
-  source: string;
-  createdAt: string;
+  checklist: string[];
+  dependsOn: number[]; // other tasks of the same playbook
 }
 
-export interface PlaybookEntry {
-  key: string;
-  dept: DeptId;
-  title: string;
-  offset: number;
-  deps: string[];
+export interface Playbook {
+  id: number;
+  name: string;
+  description: string;
+  defaultTypes: EventType[];
+  tasks: PlaybookTaskDef[];
 }
 
 export interface PointsRow {
@@ -373,6 +375,7 @@ export interface PointsRow {
   taskPoints: number;
   attended: number;
   bonus: number;
+  infinite: boolean;
 }
 
 export interface PointAdjustment {

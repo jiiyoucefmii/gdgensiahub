@@ -5,7 +5,7 @@ import type { EventSummary, Task } from '../../shared/types';
 import { phaseOf } from '../features/events/Overview';
 import { NewTaskDialog } from '../features/tasks/NewTaskDialog';
 import { BlockedNote } from '../features/tasks/TaskCard';
-import { cssVar, DeptTag, Due, Empty, Icon, PriorityTag, Progress, Spinner } from '../components/ui';
+import { cssVar, DeptTag, Due, Empty, Icon, InfinityAura, PriorityTag, Progress, Spinner } from '../components/ui';
 import { api } from '../lib/api';
 import { countdown, fmtRange, firstName, greeting, pct, todayIso } from '../lib/format';
 import { useEvents, useMut, useMyWork } from '../lib/queries';
@@ -51,7 +51,7 @@ function LeadHome() {
       <div className="page-head">
         <div className="titles">
           <h1>
-            {greeting()}, {firstName(me.name)}
+            {greeting()}, {firstName(me.name)} {me.infiniteAura && <InfinityAura size={30} />}
           </h1>
           <p className="muted">
             {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}

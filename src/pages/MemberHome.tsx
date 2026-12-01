@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { deptById, DEPT_REQUIRES } from '../../shared/constants';
 import type { Task, TaskRef } from '../../shared/types';
 import { Announcements } from '../features/club/Announcements';
-import { cssVar, Empty, Icon, Spinner } from '../components/ui';
+import { cssVar, Empty, Icon, InfinityAura, Spinner } from '../components/ui';
 import { api } from '../lib/api';
 import { countdown, dueLabel, firstName, fmtDate, greeting, todayIso } from '../lib/format';
 import { useEvents, useMut, useMyWork, usePoints } from '../lib/queries';
@@ -46,7 +46,8 @@ export function MemberHome() {
             {summary}
           </p>
         </div>
-        {myPoints && (
+        {myPoints?.infinite && <InfinityAura size={32} />}
+        {myPoints && !myPoints.infinite && (
           <Link to="/settings" className="tag lg round" style={{ ...cssVar('--c', '#F9AB00'), textDecoration: 'none' }} title="Your contribution points">
             <Icon name="stars" fill />
             {myPoints.total} pts

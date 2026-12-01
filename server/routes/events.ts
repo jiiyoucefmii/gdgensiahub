@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { EVENT_TYPES, gateById, type DeptId } from '../../shared/constants';
 import { canLead, requireAdmin } from '../auth';
 import { nowIso, sql } from '../db';
-import { forbidden, HttpError, intParam, notFound, parse, parsePatch, zDate, zUrl } from '../http';
+import { forbidden, HttpError, intParam, notFound, parse, parsePatch, zDate, zId, zUrl } from '../http';
 import { toActivity } from '../mappers';
 import { allActive, allManagers, logActivity, membersOf, notify, userName } from '../notify';
-import { extrasFor, generatePlaybook, playbookFor } from '../playbooks';
+import { defaultPlaybookId, generatePlaybook } from '../playbooks';
 import { changed } from '../realtime';
 import { eventDetail, eventSummaries, hasFunding } from '../services';
 
@@ -34,15 +34,13 @@ eventsRouter.get('/events', (req, res) => {
   res.json(eventSummaries(archived ? '1=1' : 'archived = 0'));
 });
 
-eventsRouter.get('/playbook', (req, res) => {
-  const type = String(req.query.type ?? 'hackathon') as any;
-  res.json([...playbookFor(type), ...extrasFor(type)].map((t) => ({ key: t.key, dept: t.dept, title: t.title, offset: t.offset, deps: t.deps })));
-});
-
 eventsRouter.post('/events', (req, res) => {
   if (!canLead(req.user)) throw forbidden('Only the admin and department managers can create events.');
-  const body = parse(zEventFields.extend({ generatePlaybook: z.boolean().default(true) }), req.body);
+  const body = parse(zEventFields.extend({ generatePlaybook: z.boolean().default(true), playbookId: zId.nullable().optional() }), req.body);
   if (body.endDate < body.startDate) throw new HttpError(400, 'The end date must be after the start date.');
+  // An explicit choice wins; otherwise the type's default playbook.
+  const playbookId = !body.generatePlaybook ? null : body.playbookId !== undefined ? body.playbookId : defaultPlaybookId(body.type);
+  if (playbookId && !sql.get('SELECT id FROM playbooks WHERE id = ?', playbookId)) throw new HttpError(400, 'That playbook no longer exists.');
   const count = sql.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
   const id = sql.insert('events', {
     name: body.name,
@@ -58,8 +56,9 @@ eventsRouter.post('/events', (req, res) => {
     sponsoring_file_url: body.sponsoringFileUrl,
     color: body.color ?? EVENT_COLORS[count % EVENT_COLORS.length],
     created_by: req.user!.id,
+    playbook_id: playbookId,
   });
-  const n = body.generatePlaybook ? generatePlaybook(id, body.type as any, body.startDate, body.endDate, req.user!.id) : 0;
+  const n = playbookId ? generatePlaybook(id, playbookId, body.startDate, body.endDate, req.user!.id) : 0;
   logActivity(id, req.user!.id, `created the event${n ? ` with ${n} playbook tasks` : ''}`, `/events/${id}`);
   notify(
     allActive(),

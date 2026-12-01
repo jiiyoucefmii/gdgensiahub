@@ -307,6 +307,32 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL DEFAULT ${NOW}
   );
   `,
+  // 3 — several editable playbooks (the tables from migration 2 are only read once, to import them)
+  `
+  CREATE TABLE playbooks (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    description TEXT NOT NULL DEFAULT '',
+    default_types TEXT NOT NULL DEFAULT '[]',
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT ${NOW}
+  );
+  CREATE TABLE playbook_tasks (
+    id INTEGER PRIMARY KEY,
+    playbook_id INTEGER NOT NULL REFERENCES playbooks(id) ON DELETE CASCADE,
+    key TEXT NOT NULL DEFAULT '',
+    dept TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    offset_days INTEGER NOT NULL DEFAULT -14,
+    priority TEXT NOT NULL DEFAULT 'medium',
+    checklist TEXT NOT NULL DEFAULT '[]',
+    depends_on TEXT NOT NULL DEFAULT '[]'
+  );
+  CREATE INDEX playbook_tasks_book ON playbook_tasks(playbook_id);
+  ALTER TABLE events ADD COLUMN playbook_id INTEGER REFERENCES playbooks(id) ON DELETE SET NULL;
+  ALTER TABLE retro_items ADD COLUMN added_task_id INTEGER REFERENCES playbook_tasks(id) ON DELETE SET NULL;
+  `,
 ];
 
 function migrate() {

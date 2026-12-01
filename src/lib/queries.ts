@@ -112,11 +112,11 @@ export function useMut<TVars, TRes = unknown>(
 }
 
 // ---------------------------------------------------------------- club features
-import type { Announcement, PlaybookExtra, PointAdjustment, PointsRow, RetroItem } from '../../shared/types';
+import type { Announcement, Playbook, PointAdjustment, PointsRow, RetroItem } from '../../shared/types';
 
 export const useAnnouncements = () => useQuery({ queryKey: ['announcements'], queryFn: () => api.get<Announcement[]>('/announcements') });
 export const useRetro = (eventId: number) => useQuery({ queryKey: ['retro', eventId], queryFn: () => api.get<RetroItem[]>(`/events/${eventId}/retro`) });
-export const usePlaybookExtras = () => useQuery({ queryKey: ['playbook', 'extras'], queryFn: () => api.get<PlaybookExtra[]>('/playbook/extras') });
+export const usePlaybooks = () => useQuery({ queryKey: ['playbook'], queryFn: () => api.get<Playbook[]>('/playbooks') });
 export const usePoints = () => useQuery({ queryKey: ['points'], queryFn: () => api.get<PointsRow[]>('/points') });
 export const usePointAdjustments = (enabled = true) =>
   useQuery({ queryKey: ['points', 'adjustments'], queryFn: () => api.get<PointAdjustment[]>('/points/adjustments'), enabled });

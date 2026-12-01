@@ -2,7 +2,7 @@
 // Points = finished tasks (by priority) + events attended + bonuses given by HR.
 import { useMemo, useState } from 'react';
 import { DEPARTMENTS, POINTS, type AttendanceStatus } from '../../../shared/constants';
-import { Avatar, Dialog, Field, Icon } from '../../components/ui';
+import { Avatar, Dialog, Field, Icon, InfinityAura } from '../../components/ui';
 import { api } from '../../lib/api';
 import { timeAgo } from '../../lib/format';
 import { useAttendance, useEvents, useMut, usePointAdjustments, usePoints, useUsers } from '../../lib/queries';
@@ -57,7 +57,7 @@ function Leaderboard({ canEdit }: { canEdit: boolean }) {
                 {p.tasksDone} tasks · {p.attended} events{p.bonus ? ` · ${p.bonus > 0 ? '+' : ''}${p.bonus} bonus` : ''}
               </span>
             </span>
-            <strong>{p.total}</strong>
+            {p.infinite ? <InfinityAura size={24} /> : <strong>{p.total}</strong>}
           </div>
         );
       })}

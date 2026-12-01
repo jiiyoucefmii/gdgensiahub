@@ -10,7 +10,7 @@ know **what to do, when, and who they are waiting on**.
 | --- | --- |
 | **Accounts** | The admin (president) creates every account with an `@ensia.edu.dz` email and a first password. Members must choose their own password at first sign-in. Roles: admin, department manager, member. |
 | **Brainstorm board** | A FigJam-style whiteboard per event: stickies, text, shapes, sections, connectors, comment threads, votes, live cursors and presence. Select stickies and **Make task** to send them to a department. |
-| **Event playbook** | Creating an event generates the club's recurring tasks for each department, with deadlines fitted to the event date and **dependencies between departments** (edit `server/playbooks.ts`). |
+| **Playbooks** | The task lists an event starts with, one per event type to begin with. Super admins create, duplicate, edit and delete them (departments, deadlines, checklists, **dependencies between departments**) and pick one when creating an event. Editing a playbook never changes existing events. |
 | **Milestones (gates)** | Concept & theme locked → Sponsoring file → Funding validated → Brand kit published → Needs approved → Run of show final. Each department page and the event overview show who **can work now** and who is **waiting**, and on what. |
 | **Tasks** | Department columns, status board, list and week timeline. Every blocked task says what it waits on ("Waiting on Design: Publish the brand kit"). Cross-department requests, checklists, comments with @mentions, dependency loops refused. |
 | **External Relations** | Sponsor pipeline (To contact → File sent → Ongoing → Verbal yes → Confirmed / Declined) with generic or customized sponsoring file, amounts, follow-up dates; a reusable sponsor directory with history across events. |
@@ -22,7 +22,7 @@ know **what to do, when, and who they are waiting on**.
 | **Role-based interface** | Members get a calm view: one "To do now" list, plain-language "waiting on…" reasons, a simple task screen with three big buttons, only the tabs they need. Managers add workload, queues and milestones; the admin adds accounts and the playbook. |
 | **Reminders & digest** | In-app (and email when SMTP is set): 2 days before a deadline, on the day, when late (the manager is told too), and a Monday morning digest. |
 | **Announcements** | The admin posts to everyone or one department; a manager posts to their department. Shown on home pages, dismissible. |
-| **Retro & club playbook** | After an event: went well / to improve / actions, with votes. The admin turns an action into a task every future event gets (Club playbook page). |
+| **Retro & club playbook** | After an event: went well / to improve / actions, with votes. Super admins add an action to a playbook so future events get it. |
 | **Duplicate event** | Start next year's edition with sponsors to re-contact, the needs list and the agenda. |
 | **Day-of view** | Phone-friendly: what is happening now, what's next, who is in charge, your own slots. |
 | **Workload, attendance & points** | Managers see open/late tasks per member. HR takes attendance per event and gives bonuses; points = finished tasks + events attended + bonuses. Members only see their own score. |
@@ -66,6 +66,7 @@ Put it behind HTTPS (cookies are `Secure` in production). Data lives in `data/` 
 | `DEMO_PASSWORD` | — | Password used by `seed:demo` |
 | `APP_URL` | `http://localhost:5173` | Public address, used in email links and calendar links |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | — | Turn on emails (reminders, digest, announcements). Without them everything stays in-app. |
+| `INFINITE_AURA` | — | Comma-separated emails shown with infinite (∞) contribution points |
 | `GOOGLE_CLIENT_ID` | — | Turns on "Sign in with Google" (OAuth client of type *Web application*, with your site as an authorized JavaScript origin) |
 
 ### Checks
@@ -121,7 +122,7 @@ shared/      constants (departments, gates, statuses) and API types used by both
 server/      Express 5 + node:sqlite + ws
   db.ts          schema & migrations (append-only)
   auth.ts        scrypt passwords, hashed session tokens, login throttling, roles
-  playbooks.ts   the recurring event tasks and their dependencies
+  playbooks.ts   starting playbooks (new database) and event task generation
   services.ts    tasks with dependencies, unblock notifications, gates, readiness
   realtime.ts    WebSocket hub: "changed" signals, notifications, board cursors/presence
   routes/        auth & members, events, tasks, board, sponsors, resources, inbox/search/uploads
@@ -140,6 +141,6 @@ Security notes: passwords are hashed with scrypt, session tokens are stored hash
 ## Customizing
 
 - **Departments, colors, statuses, gates, which department waits on what:** `shared/constants.ts`
-- **The recurring tasks per event type and their deadlines:** `server/playbooks.ts`
+- **The recurring tasks and their deadlines:** the Playbooks page in the app
 - **School email domain:** `ALLOWED_EMAIL_DOMAIN`
 - **Logo:** `GdgLogo` in `src/components/pickers.tsx` and `public/favicon.svg`

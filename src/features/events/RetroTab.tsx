@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { DEPARTMENTS, EVENT_TYPES, RETRO_COLUMNS, type DeptId, type EventType, type RetroKind } from '../../../shared/constants';
+import { DEPARTMENTS, RETRO_COLUMNS, type DeptId, type EventType, type RetroKind } from '../../../shared/constants';
 import type { EventDetail, RetroItem } from '../../../shared/types';
 import { Avatar, cssVar, Dialog, Field, Icon, IconButton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { daysUntil } from '../../lib/format';
-import { useMut, useRetro, useUserMap } from '../../lib/queries';
+import { useMut, usePlaybooks, useRetro, useUserMap } from '../../lib/queries';
 import { canLead, useCurrentUser } from '../../lib/session';
 
 /** After the event: what went well, what to improve, and what to change in the playbook. */
@@ -18,7 +18,7 @@ export function RetroTab({ event }: { event: EventDetail }) {
         <h3>Retrospective</h3>
         <p className="small muted">
           {ended
-            ? 'Everyone adds notes and votes. The admin turns the best actions into tasks every future event gets automatically.'
+            ? 'Everyone adds notes and votes. Super admins turn the best actions into playbook tasks for future events.'
             : 'Open after the event. Leaders can already note things during preparation.'}
         </p>
       </div>
@@ -62,14 +62,14 @@ function RetroColumn({ eventId, kind, items, onPlaybook }: { eventId: number; ki
                 <Icon name="thumb_up" fill={mine} />
                 {i.votes.length || ''}
               </button>
-              {i.playbookId && (
-                <span className="tag" style={cssVar('--c', '#188038')} title="Every future event gets this as a task">
+              {i.playbookTaskId && (
+                <span className="tag" style={cssVar('--c', '#188038')} title="Added as a task to a playbook">
                   <Icon name="menu_book" />
                   In playbook
                 </span>
               )}
               <span className="grow" />
-              {kind === 'action' && !i.playbookId && me.role === 'admin' && (
+              {kind === 'action' && !i.playbookTaskId && me.role === 'admin' && (
                 <button className="btn text small" onClick={() => onPlaybook(i)}>
                   Add to playbook
                 </button>
@@ -97,23 +97,38 @@ function RetroColumn({ eventId, kind, items, onPlaybook }: { eventId: number; ki
 }
 
 function ToPlaybookDialog({ item, eventType, onClose }: { item: RetroItem; eventType: EventType; onClose: () => void }) {
-  const [f, setF] = useState({ dept: 'logistics' as DeptId, title: item.text.split('\n')[0].slice(0, 190), offsetDays: -14, types: [] as EventType[], priority: 'medium' });
-  const save = useMut(() => api.post(`/retro/${item.id}/playbook`, f), { invalidate: ['retro', 'playbook'], success: 'Added — every future event gets this task', onSuccess: onClose });
+  const { data: playbooks = [] } = usePlaybooks();
+  const [f, setF] = useState({ dept: 'logistics' as DeptId, title: item.text.split('\n')[0].slice(0, 190), offsetDays: -14 });
+  const [choice, setChoice] = useState<number | null>(null);
+  const playbookId = choice ?? playbooks.find((p) => p.defaultTypes.includes(eventType))?.id ?? playbooks[0]?.id;
+  const save = useMut(() => api.post(`/retro/${item.id}/playbook`, { ...f, playbookId }), { invalidate: ['retro', 'playbook'], success: 'Added to the playbook', onSuccess: onClose });
+  const valid = !!playbookId && f.title.trim().length >= 2;
   return (
     <Dialog
-      title="Add to the club playbook"
+      title="Add to a playbook"
       icon="menu_book"
       onClose={onClose}
-      onSubmit={() => save.mutate(undefined)}
+      onSubmit={() => valid && save.mutate(undefined)}
       actions={
         <>
           <button type="button" className="btn text" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn">Add to playbook</button>
+          <button className="btn" disabled={!valid}>
+            Add to playbook
+          </button>
         </>
       }
     >
+      <Field label="Playbook" hint={playbooks.length ? undefined : 'Create a playbook first, on the Playbooks page.'}>
+        <select className="select" value={playbookId ?? ''} onChange={(e) => setChoice(Number(e.target.value))}>
+          {playbooks.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </Field>
       <Field label="Task title">
         <input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
       </Field>
@@ -127,28 +142,9 @@ function ToPlaybookDialog({ item, eventType, onClose }: { item: RetroItem; event
             ))}
           </select>
         </Field>
-        <Field label="When" hint="Days before the event starts (for a full-size event).">
-          <input type="number" className="input" min={1} max={180} value={-f.offsetDays} onChange={(e) => setF({ ...f, offsetDays: -Math.abs(Number(e.target.value) || 0) })} />
+        <Field label="Days before the event">
+          <input type="number" className="input" min={1} max={365} value={-f.offsetDays} onChange={(e) => setF({ ...f, offsetDays: -Math.abs(Number(e.target.value) || 0) })} />
         </Field>
-      </div>
-      <div className="field">
-        <span className="field-label">For which events</span>
-        <div className="row wrap" style={{ gap: 6 }}>
-          <button type="button" className={`chip ${f.types.length === 0 ? 'selected' : ''}`} onClick={() => setF({ ...f, types: [] })}>
-            All events
-          </button>
-          {EVENT_TYPES.map((t) => (
-            <button
-              type="button"
-              key={t.id}
-              className={`chip ${f.types.includes(t.id) ? 'selected' : ''}`}
-              onClick={() => setF({ ...f, types: f.types.includes(t.id) ? f.types.filter((x) => x !== t.id) : [...f.types, t.id] })}
-            >
-              {t.label}
-              {t.id === eventType && ' (this one)'}
-            </button>
-          ))}
-        </div>
       </div>
     </Dialog>
   );

@@ -1,9 +1,9 @@
-// The club's recurring event playbook. Every new event gets these tasks,
-// assigned to the right department, with deadlines and cross-department
-// dependencies. Edit this file to change how the club runs events.
+// Playbooks: the recurring tasks an event starts with. They are stored in the
+// database and edited in the app. The list below only fills a new database.
 import crypto from 'node:crypto';
-import { eventTypeById, type DeptId, type EventType, type Priority } from '../shared/constants';
-import { sql, today, tx } from './db';
+import { EVENT_TYPES, eventTypeById, type DeptId, type EventType, type Priority } from '../shared/constants';
+import type { Playbook, PlaybookTaskDef } from '../shared/types';
+import { parseJson, sql, today, tx } from './db';
 
 export interface PlaybookTask {
   key: string;
@@ -339,56 +339,124 @@ const addDays = (iso: string, days: number) => {
 };
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 864e5);
 
-export function playbookFor(type: EventType): PlaybookTask[] {
+function builtInFor(type: EventType): PlaybookTask[] {
   const list = PLAYBOOK.filter((t) => (!t.only || t.only.includes(type)) && !t.skip?.includes(type));
   const keys = new Set(list.map((t) => t.key));
   return list.map((t) => ({ ...t, deps: (t.deps ?? []).filter((k) => keys.has(k)) }));
 }
 
-/** Tasks the club added itself (Settings → Playbook, or from a retrospective). */
-export function extrasFor(type: EventType): PlaybookTask[] {
-  return sql
-    .all('SELECT * FROM playbook_extra ORDER BY offset_days')
-    .filter((r) => {
-      const types = JSON.parse(r.types || '[]') as string[];
-      return !types.length || types.includes(type);
-    })
-    .map((r) => ({ key: `x${r.id}`, dept: r.dept, title: r.title, desc: r.description, offset: r.offset_days, priority: r.priority, deps: [] }));
+/** First start with playbooks: one per event type, plus anything the club had already added. */
+function ensurePlaybooks() {
+  if (sql.get(`SELECT 1 FROM job_log WHERE key = 'playbooks:seeded'`)) return;
+  tx(() => {
+    const extras = sql.all('SELECT * FROM playbook_extra ORDER BY id');
+    for (const type of EVENT_TYPES) {
+      const playbookId = sql.insert('playbooks', {
+        name: type.id === 'other' ? 'Other event' : type.label,
+        description: `Standard tasks for a ${type.id === 'other' ? 'general event' : type.label.toLowerCase()}.`,
+        default_types: JSON.stringify([type.id]),
+      });
+      const tasks = builtInFor(type.id);
+      const ids = new Map<string, number>();
+      for (const t of tasks) {
+        // Smaller events need less notice: store the real number of days.
+        const offset = t.offset < 0 ? Math.min(-1, Math.round(t.offset * eventTypeById(type.id).leadScale)) : t.offset;
+        ids.set(
+          t.key,
+          sql.insert('playbook_tasks', {
+            playbook_id: playbookId,
+            key: t.key,
+            dept: t.dept,
+            title: t.title,
+            description: t.desc ?? '',
+            offset_days: offset,
+            priority: t.priority ?? 'medium',
+            checklist: JSON.stringify(t.checklist ?? []),
+          }),
+        );
+      }
+      for (const t of tasks)
+        sql.run('UPDATE playbook_tasks SET depends_on = ? WHERE id = ?', JSON.stringify((t.deps ?? []).map((k) => ids.get(k))), ids.get(t.key));
+      for (const x of extras) {
+        const types = parseJson<string[]>(x.types, []);
+        if (types.length && !types.includes(type.id)) continue;
+        const id = sql.insert('playbook_tasks', {
+          playbook_id: playbookId,
+          key: `x${x.id}`,
+          dept: x.dept,
+          title: x.title,
+          description: x.description,
+          offset_days: x.offset_days,
+          priority: x.priority,
+        });
+        sql.run('UPDATE retro_items SET added_task_id = ? WHERE playbook_id = ? AND added_task_id IS NULL', id, x.id);
+      }
+    }
+    sql.run(`INSERT INTO job_log (key) VALUES ('playbooks:seeded')`);
+  });
+}
+ensurePlaybooks();
+
+export const toPlaybookTask = (r: any): PlaybookTaskDef => ({
+  id: r.id,
+  playbookId: r.playbook_id,
+  dept: r.dept,
+  title: r.title,
+  description: r.description,
+  offsetDays: r.offset_days,
+  priority: r.priority,
+  checklist: parseJson<string[]>(r.checklist, []),
+  dependsOn: parseJson<number[]>(r.depends_on, []),
+});
+
+export function listPlaybooks(): Playbook[] {
+  const tasks = sql.all('SELECT * FROM playbook_tasks ORDER BY offset_days, id').map(toPlaybookTask);
+  return sql.all('SELECT * FROM playbooks ORDER BY id').map((p) => ({
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    defaultTypes: parseJson<EventType[]>(p.default_types, []),
+    tasks: tasks.filter((t) => t.playbookId === p.id),
+  }));
 }
 
+/** The playbook preselected for an event of this type, if any. */
+export const defaultPlaybookId = (type: string): number | null =>
+  sql.all('SELECT id, default_types FROM playbooks ORDER BY id').find((p) => parseJson<string[]>(p.default_types, []).includes(type))?.id ?? null;
+
 /**
- * Creates the playbook tasks for an event. Deadlines are scaled to the event size
- * and compressed to fit when the event is closer than the ideal lead time.
+ * Creates a playbook's tasks for an event, with deadlines compressed to fit
+ * when the event is closer than the playbook's lead time.
  */
-export function generatePlaybook(eventId: number, type: EventType, startDate: string, endDate: string, createdBy: number) {
-  const tasks = [...playbookFor(type), ...extrasFor(type)];
-  const scale = eventTypeById(type).leadScale;
-  const maxLead = Math.max(...tasks.map((t) => -t.offset * scale));
+export function generatePlaybook(eventId: number, playbookId: number, startDate: string, endDate: string, createdBy: number) {
+  const rows = sql.all('SELECT * FROM playbook_tasks WHERE playbook_id = ? ORDER BY offset_days, id', playbookId);
+  const maxLead = Math.max(0, ...rows.map((t) => -t.offset_days));
   const available = Math.max(1, daysBetween(today(), startDate));
   const squeeze = available < maxLead ? available / maxLead : 1;
 
   tx(() => {
-    const ids = new Map<string, number>();
-    for (const t of tasks) {
+    const ids = new Map<number, number>();
+    for (const t of rows) {
       const due =
-        t.offset >= 0
-          ? addDays(t.offset === 0 ? startDate : endDate, t.offset)
-          : addDays(startDate, Math.min(-1, Math.round(t.offset * scale * squeeze)));
+        t.offset_days >= 0
+          ? addDays(t.offset_days === 0 ? startDate : endDate, t.offset_days)
+          : addDays(startDate, Math.min(-1, Math.round(t.offset_days * squeeze)));
       const id = sql.insert('tasks', {
         event_id: eventId,
         department: t.dept,
         title: t.title,
-        description: t.desc ?? '',
-        priority: t.priority ?? 'medium',
+        description: t.description,
+        priority: t.priority,
         due_date: due < today() ? today() : due,
-        checklist: JSON.stringify((t.checklist ?? []).map((text) => ({ id: crypto.randomUUID().slice(0, 8), text, done: false }))),
-        template_key: t.key,
+        checklist: JSON.stringify(parseJson<string[]>(t.checklist, []).map((text) => ({ id: crypto.randomUUID().slice(0, 8), text, done: false }))),
+        template_key: t.key || `p${t.id}`,
         created_by: createdBy,
       });
-      ids.set(t.key, id);
+      ids.set(t.id, id);
     }
-    for (const t of tasks)
-      for (const dep of t.deps ?? []) sql.run('INSERT INTO task_deps (task_id, depends_on) VALUES (?, ?)', ids.get(t.key), ids.get(dep));
+    for (const t of rows)
+      for (const dep of parseJson<number[]>(t.depends_on, []))
+        if (ids.has(dep)) sql.run('INSERT OR IGNORE INTO task_deps (task_id, depends_on) VALUES (?, ?)', ids.get(t.id), ids.get(dep));
   });
-  return tasks.length;
+  return rows.length;
 }

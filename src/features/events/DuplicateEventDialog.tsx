@@ -4,7 +4,7 @@ import type { EventDetail } from '../../../shared/types';
 import { Dialog, Field, Icon } from '../../components/ui';
 import { api } from '../../lib/api';
 import { addDays, daysUntil } from '../../lib/format';
-import { useMut } from '../../lib/queries';
+import { useMut, usePlaybooks } from '../../lib/queries';
 
 /** Start next year's edition from this one: same type, sponsors to re-contact, needs list, agenda. */
 export function DuplicateEventDialog({ event, onClose }: { event: EventDetail; onClose: () => void }) {
@@ -20,7 +20,10 @@ export function DuplicateEventDialog({ event, onClose }: { event: EventDetail; o
     agenda: true,
     assets: false,
   });
-  const dup = useMut(() => api.post<EventDetail>(`/events/${event.id}/duplicate`, f), {
+  const { data: playbooks = [] } = usePlaybooks();
+  const [choice, setChoice] = useState<number | null | undefined>(undefined);
+  const preselected = playbooks.find((p) => p.defaultTypes.includes(event.type))?.id ?? null;
+  const dup = useMut(() => api.post<EventDetail>(`/events/${event.id}/duplicate`, { ...f, playbookId: choice !== undefined ? choice : preselected }), {
     invalidate: ['events', 'tasks'],
     success: (e) => `${e.name} created`,
     onSuccess: (e) => {
@@ -72,8 +75,18 @@ export function DuplicateEventDialog({ event, onClose }: { event: EventDetail; o
         {opt('needs', 'List of needs', 'Same items and prices, all back to “Planned”.')}
         {opt('agenda', 'Agenda', 'Same slots, moved to the new dates. People in charge are cleared.')}
         {opt('assets', 'Brand kit', 'Copy the assets as a starting point (Design usually makes a new identity).')}
-        <span className="small faint">A fresh playbook, board and task list are always created.</span>
+        <span className="small faint">A fresh brainstorm board and task list are always created.</span>
       </div>
+      <Field label="Playbook for the new tasks">
+        <select className="select" value={(choice !== undefined ? choice : preselected) ?? ''} onChange={(e) => setChoice(Number(e.target.value) || null)}>
+          <option value="">No playbook — start empty</option>
+          {playbooks.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name} — {p.tasks.length} task{p.tasks.length === 1 ? '' : 's'}
+            </option>
+          ))}
+        </select>
+      </Field>
     </Dialog>
   );
 }

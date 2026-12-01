@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DEPARTMENTS, EVENT_TYPES, type EventType } from '../../../shared/constants';
@@ -6,7 +5,7 @@ import type { EventDetail } from '../../../shared/types';
 import { cssVar, Dialog, Field, Icon } from '../../components/ui';
 import { api } from '../../lib/api';
 import { addDays, todayIso } from '../../lib/format';
-import { useMut } from '../../lib/queries';
+import { useMut, usePlaybooks } from '../../lib/queries';
 
 export function NewEventDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
@@ -19,13 +18,13 @@ export function NewEventDialog({ onClose }: { onClose: () => void }) {
     expectedAttendees: 150,
     fundingGoal: 0,
     description: '',
-    generatePlaybook: true,
   });
-  const { data: playbook = [] } = useQuery({
-    queryKey: ['playbook', form.type],
-    queryFn: () => api.get<{ key: string; dept: string; title: string }[]>(`/playbook?type=${form.type}`),
-  });
-  const create = useMut(() => api.post<EventDetail>('/events', form), {
+  const { data: playbooks = [] } = usePlaybooks();
+  // undefined = follow the type's default until the person picks one; null = no playbook.
+  const [choice, setChoice] = useState<number | null | undefined>(undefined);
+  const playbookId = choice !== undefined ? choice : (playbooks.find((p) => p.defaultTypes.includes(form.type))?.id ?? null);
+  const playbook = playbooks.find((p) => p.id === playbookId);
+  const create = useMut(() => api.post<EventDetail>('/events', { ...form, playbookId: choice }), {
     invalidate: ['events', 'tasks'],
     success: (e) => `${e.name} created — brainstorming is open`,
     onSuccess: (e) => {
@@ -97,23 +96,28 @@ export function NewEventDialog({ onClose }: { onClose: () => void }) {
       <Field label="Short description">
         <textarea className="textarea" style={{ minHeight: 64 }} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="One or two lines. The idea and theme are decided on the brainstorm board." />
       </Field>
-      <label className="card flat tight row" style={{ cursor: 'pointer', alignItems: 'flex-start' }}>
-        <input type="checkbox" className="check" checked={form.generatePlaybook} onChange={(e) => setForm({ ...form, generatePlaybook: e.target.checked })} style={{ marginTop: 2 }} />
-        <span className="col grow" style={{ gap: 6 }}>
-          <strong>Generate the club playbook — {playbook.length} tasks</strong>
-          <span className="small muted">
-            Every recurring task, assigned to its department, with deadlines fitted to the event date and the dependencies between departments.
-          </span>
+      <div className="card flat tight col" style={{ gap: 8 }}>
+        <Field label="Playbook" hint={playbook ? playbook.description : 'The event starts without tasks.'}>
+          <select className="select" value={playbookId ?? ''} onChange={(e) => setChoice(Number(e.target.value) || null)}>
+            <option value="">No playbook — start empty</option>
+            {playbooks.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} — {p.tasks.length} task{p.tasks.length === 1 ? '' : 's'}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {playbook && (
           <span className="row wrap" style={{ gap: 6 }}>
             {DEPARTMENTS.map((d) => (
-              <span key={d.id} className="tag" style={cssVar('--c', d.color)}>
+              <span key={d.id} className="tag" style={cssVar('--c', d.color)} title={d.name}>
                 <Icon name={d.icon} />
-                {playbook.filter((p) => p.dept === d.id).length}
+                {playbook.tasks.filter((t) => t.dept === d.id).length}
               </span>
             ))}
           </span>
-        </span>
-      </label>
+        )}
+      </div>
     </Dialog>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DEPARTMENTS, deptById, ROLES, type DeptId, type Role } from '../../shared/constants';
 import type { User } from '../../shared/types';
-import { Avatar, confirmDialog, cssVar, Dialog, Field, Icon, IconButton, MenuItem, Popover, useAnchor } from '../components/ui';
+import { Avatar, confirmDialog, cssVar, Dialog, Field, Icon, IconButton, InfinityAura, MenuItem, Popover, useAnchor } from '../components/ui';
 import { api } from '../lib/api';
 import { generatePassword, timeAgo } from '../lib/format';
 import { useMe, useMut, usePoints, useUsers } from '../lib/queries';
@@ -101,7 +101,8 @@ function MemberRow({ u, isAdmin, points, onEdit }: { u: User; isAdmin: boolean; 
           {u.email}
         </span>
       </div>
-      {points !== undefined && u.active && (
+      {u.infiniteAura && u.active && <InfinityAura size={24} />}
+      {points !== undefined && !u.infiniteAura && u.active && (
         <span className="tag" title="Contribution points">
           <Icon name="stars" />
           {points}

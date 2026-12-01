@@ -12,12 +12,14 @@ import type {
   Notification,
   User,
 } from '../shared/types';
+import { hasAura } from './aura';
 import { parseJson } from './db';
 
 export const toUser = (r: any): User => ({
   id: r.id,
   email: r.email,
   name: r.name,
+  infiniteAura: hasAura(r.email),
   role: r.role,
   department: r.department ?? null,
   title: r.title ?? '',

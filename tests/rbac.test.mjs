@@ -136,7 +136,17 @@ expect(await mem.hr('POST', '/announcements', { title: 'x y' }), 403, 'member ca
 expect(await mem.hr('PUT', `/events/${E}/attendance`, { userId: mem.it.user.id, status: 'present' }), 403, 'HR member cannot take attendance');
 expect(await mgr.it('POST', '/points', { userId: mem.it.user.id, points: 5, reason: 'nope' }), 403, 'only HR manager gives points');
 expect(await mem.hr('GET', '/points/adjustments'), 403, 'member cannot see bonus history');
-expect(await mgr.logistics('POST', '/playbook/extras', { dept: 'it', title: 'x y' }), 403, 'manager cannot edit the playbook');
+// playbooks: read by all, changed by super admins
+const books = expect(await mem.it('GET', '/playbooks'), 200, 'members can read playbooks').data;
+const base = books[0];
+for (const who of [mgr.logistics, mem.it]) {
+  expect(await who('POST', '/playbooks', { name: `X ${RUN}` }), 403, `${who.user.role} cannot create playbooks`);
+  expect(await who('PATCH', `/playbooks/${base.id}`, { name: 'Hijack' }), 403, `${who.user.role} cannot rename playbooks`);
+  expect(await who('DELETE', `/playbooks/${base.id}`), 403, `${who.user.role} cannot delete playbooks`);
+  expect(await who('POST', `/playbooks/${base.id}/tasks`, { dept: 'it', title: 'x y' }), 403, `${who.user.role} cannot add playbook tasks`);
+  expect(await who('PATCH', `/playbook-tasks/${base.tasks[0].id}`, { title: 'Hijack' }), 403, `${who.user.role} cannot edit playbook tasks`);
+  expect(await who('DELETE', `/playbook-tasks/${base.tasks[0].id}`), 403, `${who.user.role} cannot delete playbook tasks`);
+}
 expect(await mem.hr('POST', `/events/${E}/duplicate`, { name: 'Copy', startDate: '2028-01-01', endDate: '2028-01-01' }), 403, 'member cannot duplicate events');
 
 await admin('DELETE', `/events/${E}`);

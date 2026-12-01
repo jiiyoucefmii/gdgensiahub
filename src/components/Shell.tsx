@@ -11,7 +11,7 @@ import { connectRealtime } from '../lib/realtime';
 import { canLead, isLead } from '../lib/session';
 import { dismissToast, useToasts } from '../lib/toast';
 import { GdgLogo } from './pickers';
-import { Avatar, cssVar, Dialog, Icon, IconButton, MenuItem, Popover, useAnchor } from './ui';
+import { Avatar, cssVar, Dialog, Icon, IconButton, InfinityAura, MenuItem, Popover, useAnchor } from './ui';
 
 export function Shell({ user, children }: { user: User; children: ReactNode }) {
   const qc = useQueryClient();
@@ -83,6 +83,7 @@ export function Shell({ user, children }: { user: User; children: ReactNode }) {
               <Avatar user={user} size={64} />
               <h3 style={{ fontWeight: 400 }}>{user.name}</h3>
               <span className="muted small">{user.email}</span>
+              {user.infiniteAura && <InfinityAura size={30} />}
               <span className="tag" style={cssVar('--c', myDept?.color ?? '#5F6368')}>
                 {user.role === 'admin' ? 'Super admin' : user.role === 'manager' ? `${myDept?.name} manager` : myDept?.name}
               </span>
@@ -173,7 +174,7 @@ export function Shell({ user, children }: { user: User; children: ReactNode }) {
         {user.role === 'admin' && (
           <NavLink to="/playbook" className="nav-item">
             <Icon name="menu_book" />
-            Club playbook
+            Playbooks
           </NavLink>
         )}
         <NavLink to="/settings" className="nav-item">

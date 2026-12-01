@@ -10,6 +10,7 @@ import { authRouter } from './routes/auth';
 import { boardRouter } from './routes/board';
 import { eventsRouter } from './routes/events';
 import { miscRouter } from './routes/misc';
+import { playbooksRouter } from './routes/playbooks';
 import { resourcesRouter } from './routes/resources';
 import { sponsorsRouter } from './routes/sponsors';
 import { tasksRouter } from './routes/tasks';
@@ -42,7 +43,7 @@ export function createApp({ serveWebApp = false } = {}) {
   });
 
   app.use('/api', authRouter, calendarFeedRouter);
-  app.use('/api', requireAuth, eventsRouter, tasksRouter, boardRouter, sponsorsRouter, resourcesRouter, clubRouter, miscRouter);
+  app.use('/api', requireAuth, eventsRouter, tasksRouter, boardRouter, sponsorsRouter, resourcesRouter, clubRouter, playbooksRouter, miscRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Unknown API route.' }));
 
   // Uploaded files are served sandboxed so an SVG or PDF can never run scripts in the app's origin.

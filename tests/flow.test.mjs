@@ -140,14 +140,15 @@ const retro = await member.call('POST', `/events/${E}/retro`, { kind: 'action', 
 const toPb = await member.call('POST', `/retro/${retro.data.id}/playbook`, { dept: 'logistics', title: 'Night authorization', offsetDays: -40 });
 ok(toPb.status === 403, 'only the admin adds to the playbook');
 const pbTitle = `Night authorization ${RUN}`;
-const pb = await admin.call('POST', `/retro/${retro.data.id}/playbook`, { dept: 'logistics', title: pbTitle, offsetDays: -40, types: ['datathon'] });
+const datathonBook = (await admin.call('GET', '/playbooks')).data.find((p) => p.defaultTypes.includes('datathon'));
+const pb = await admin.call('POST', `/retro/${retro.data.id}/playbook`, { dept: 'logistics', title: pbTitle, offsetDays: -40, playbookId: datathonBook.id });
 ok(pb.status === 200, 'retro action added to the club playbook');
 const dup = await admin.call('POST', `/events/${E}/duplicate`, { name: `Dup ${RUN}`, startDate: '2028-03-10', endDate: '2028-03-11' });
 const dupTasks = (await admin.call('GET', `/tasks?eventId=${dup.data.id}`)).data;
 ok(dupTasks.some((t) => t.title === pbTitle), 'the next event gets the new playbook task');
 const dupSponsors = (await admin.call('GET', `/events/${dup.data.id}/sponsors`)).data;
 ok(dupSponsors.length === 1 && dupSponsors[0].stage === 'prospect', 'duplicated event re-uses sponsors as “To contact”');
-await admin.call('DELETE', `/playbook/extras/${pb.data.id}`);
+await admin.call('DELETE', `/playbook-tasks/${pb.data.id}`);
 await admin.call('DELETE', `/events/${dup.data.id}`);
 
 const cal = (await media.call('POST', '/me/calendar')).data.url;

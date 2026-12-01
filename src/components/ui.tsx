@@ -355,3 +355,12 @@ export function ConfirmHost() {
     </Dialog>
   );
 }
+
+/** Infinite contribution points, with a glow. */
+export function InfinityAura({ size = 20 }: { size?: number }) {
+  return (
+    <span className="aura" data-tip="inf+ aura" tabIndex={0} role="img" aria-label="Infinite points: inf+ aura" style={{ fontSize: size }}>
+      ∞
+    </span>
+  );
+}

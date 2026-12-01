@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CLUB, deptById } from '../../shared/constants';
-import { Avatar, Field, Icon } from '../components/ui';
+import { Avatar, Field, Icon, InfinityAura } from '../components/ui';
 import { api } from '../lib/api';
 import { useCalendarLink, useMut, usePoints } from '../lib/queries';
 import { POINTS, ROLES } from '../../shared/constants';
@@ -114,7 +114,7 @@ function ContributionCard() {
       <div className="card-title">
         <Icon name="stars" fill style={{ color: 'var(--g-yellow)' }} />
         <h3>Your contribution</h3>
-        <strong style={{ fontSize: 22 }}>{p.total} pts</strong>
+        {p.infinite ? <InfinityAura size={34} /> : <strong style={{ fontSize: 22 }}>{p.total} pts</strong>}
       </div>
       <div className="grid cols-3">
         <div className="stat">

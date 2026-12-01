@@ -1,7 +1,7 @@
 // Demo data so the platform can be explored before real use.
 import { hashPassword, pickColor, ALLOWED_DOMAIN } from './auth';
 import { nowIso, sql, today, tx } from './db';
-import { generatePlaybook } from './playbooks';
+import { defaultPlaybookId, generatePlaybook } from './playbooks';
 
 /** Fills an empty database with a demo club. Returns false if there is already data. */
 export function seedDemo(log = true): boolean {
@@ -61,7 +61,7 @@ export function seedDemo(log = true): boolean {
       brand_kit_published_at: nowIso(),
       created_by: admin,
     });
-    generatePlaybook(e1, 'hackathon', start, end, admin);
+    generatePlaybook(e1, defaultPlaybookId('hackathon')!, start, end, admin);
     const owner: Record<string, string> = {
       ext: 'amine.khelifi',
       design: 'nour.bensalem',
@@ -252,7 +252,7 @@ export function seedDemo(log = true): boolean {
       color: '#34A853',
       created_by: U['karim.saidi'],
     });
-    generatePlaybook(e2, 'workshop', ws, ws, U['karim.saidi']);
+    generatePlaybook(e2, defaultPlaybookId('workshop')!, ws, ws, U['karim.saidi']);
     sql.insert('board_items', { event_id: e2, type: 'sticky', x: 0, y: 0, w: 200, h: 200, color: 'blue', text: 'Build a to-do app with Firebase', z: 1, author_id: U['yacine.touati'] });
     sql.insert('board_items', { event_id: e2, type: 'sticky', x: 240, y: 0, w: 200, h: 200, color: 'yellow', text: 'Give every attendee a starter repo', z: 2, author_id: U['karim.saidi'] });
 

@@ -1,16 +1,16 @@
-// Club-life features: announcements, retrospectives, the editable club
-// playbook, duplicating events, attendance & contribution points, calendar feed.
+// Club-life features: announcements, retrospectives, duplicating events, attendance & contribution points, calendar feed.
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { DEPT_IDS, EVENT_TYPES, POINTS, deptById, type DeptId } from '../../shared/constants';
-import type { Announcement, PlaybookExtra, PointAdjustment, PointsRow, RetroItem } from '../../shared/types';
+import { DEPT_IDS, POINTS, deptById, type DeptId } from '../../shared/constants';
+import type { Announcement, PointAdjustment, PointsRow, RetroItem } from '../../shared/types';
+import { hasAura } from '../aura';
 import { canLead } from '../auth';
 import { nowIso, parseJson, sql, tx } from '../db';
 import { forbidden, HttpError, intParam, notFound, parse, zId } from '../http';
 import { layout, sendMail } from '../mailer';
 import { allActive, logActivity, membersOf, notify, userName } from '../notify';
-import { generatePlaybook } from '../playbooks';
+import { defaultPlaybookId, generatePlaybook } from '../playbooks';
 import { changed } from '../realtime';
 import { eventDetail } from '../services';
 
@@ -81,7 +81,7 @@ const toRetro = (r: any): RetroItem => ({
   text: r.text,
   userId: r.user_id ?? null,
   votes: parseJson<number[]>(r.votes, []),
-  playbookId: r.playbook_id ?? null,
+  playbookTaskId: r.added_task_id ?? null,
   createdAt: r.created_at,
 });
 
@@ -118,71 +118,6 @@ clubRouter.delete('/retro/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------------------------------------------------------------- club playbook (additions to the built-in one)
-const toExtra = (r: any): PlaybookExtra => ({
-  id: r.id,
-  dept: r.dept,
-  title: r.title,
-  description: r.description,
-  offsetDays: r.offset_days,
-  types: parseJson(r.types, []),
-  priority: r.priority,
-  source: r.source,
-  createdAt: r.created_at,
-});
-const zExtra = z.object({
-  dept: zDept,
-  title: z.string().trim().min(2).max(200),
-  description: z.string().max(4000).default(''),
-  offsetDays: z.number().int().min(-180).max(60).default(-14),
-  types: z.array(z.enum(EVENT_TYPES.map((t) => t.id) as [string, ...string[]])).default([]),
-  priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium'),
-});
-const requireAdmin = (u: { role: string } | undefined) => {
-  if (u?.role !== 'admin') throw forbidden('Only the admin edits the club playbook.');
-};
-
-clubRouter.get('/playbook/extras', (_req, res) => res.json(sql.all('SELECT * FROM playbook_extra ORDER BY dept, offset_days').map(toExtra)));
-
-clubRouter.post('/playbook/extras', (req, res) => {
-  requireAdmin(req.user);
-  const b = parse(zExtra, req.body);
-  const id = sql.insert('playbook_extra', { dept: b.dept, title: b.title, description: b.description, offset_days: b.offsetDays, types: JSON.stringify(b.types), priority: b.priority, created_by: req.user!.id });
-  changed('playbook');
-  res.json(toExtra(sql.get('SELECT * FROM playbook_extra WHERE id = ?', id)));
-});
-
-clubRouter.delete('/playbook/extras/:id', (req, res) => {
-  requireAdmin(req.user);
-  sql.run('DELETE FROM playbook_extra WHERE id = ?', intParam(req.params.id));
-  changed('playbook', 'retro');
-  res.json({ ok: true });
-});
-
-// Turn a retro action into a task every future event will get.
-clubRouter.post('/retro/:id/playbook', (req, res) => {
-  requireAdmin(req.user);
-  const r = sql.get('SELECT r.*, e.name AS event_name FROM retro_items r JOIN events e ON e.id = r.event_id WHERE r.id = ?', intParam(req.params.id));
-  if (!r) throw notFound();
-  const b = parse(zExtra, req.body);
-  const id = tx(() => {
-    const pid = sql.insert('playbook_extra', {
-      dept: b.dept,
-      title: b.title,
-      description: b.description || `Learned at ${r.event_name}: ${r.text}`,
-      offset_days: b.offsetDays,
-      types: JSON.stringify(b.types),
-      priority: b.priority,
-      source: r.event_name,
-      created_by: req.user!.id,
-    });
-    sql.run('UPDATE retro_items SET playbook_id = ? WHERE id = ?', pid, r.id);
-    return pid;
-  });
-  changed('playbook', 'retro');
-  res.json(toExtra(sql.get('SELECT * FROM playbook_extra WHERE id = ?', id)));
-});
-
 // ---------------------------------------------------------------- duplicate an event
 clubRouter.post('/events/:id/duplicate', (req, res) => {
   if (!canLead(req.user)) throw forbidden('Only the admin and managers can create events.');
@@ -197,14 +132,18 @@ clubRouter.post('/events/:id/duplicate', (req, res) => {
       needs: z.boolean().default(true),
       agenda: z.boolean().default(true),
       assets: z.boolean().default(false),
+      playbookId: zId.nullable().optional(),
     }),
     req.body,
   );
   if (b.endDate < b.startDate) throw new HttpError(400, 'The end date must be after the start date.');
   const shift = Math.round((Date.parse(b.startDate) - Date.parse(src.start_date)) / 864e5);
   const shiftDay = (d: string) => new Date(Date.parse(d + 'T12:00:00Z') + shift * 864e5).toISOString().slice(0, 10);
+  const playbookId = b.playbookId !== undefined ? b.playbookId : (src.playbook_id ?? defaultPlaybookId(src.type));
+  if (playbookId && !sql.get('SELECT id FROM playbooks WHERE id = ?', playbookId)) throw new HttpError(400, 'That playbook no longer exists.');
   const id = tx(() => {
     const id = sql.insert('events', {
+      playbook_id: playbookId,
       name: b.name,
       type: src.type,
       description: src.description,
@@ -216,7 +155,7 @@ clubRouter.post('/events/:id/duplicate', (req, res) => {
       color: src.color,
       created_by: req.user!.id,
     });
-    generatePlaybook(id, src.type, b.startDate, b.endDate, req.user!.id);
+    if (playbookId) generatePlaybook(id, playbookId, b.startDate, b.endDate, req.user!.id);
     if (b.sponsors)
       for (const s of sql.all('SELECT * FROM event_sponsors WHERE event_id = ? AND stage <> ?', src.id, 'declined'))
         sql.insert('event_sponsors', {
@@ -266,7 +205,7 @@ clubRouter.put('/events/:id/attendance', (req, res) => {
 });
 
 function pointsTable(): PointsRow[] {
-  const users = sql.all<{ id: number }>('SELECT id FROM users WHERE active = 1');
+  const users = sql.all<{ id: number; email: string }>('SELECT id, email FROM users WHERE active = 1');
   const tasks = new Map(
     sql
       .all(
@@ -288,9 +227,9 @@ function pointsTable(): PointsRow[] {
       const attended = present.get(u.id) ?? 0;
       const b = bonus.get(u.id) ?? 0;
       const taskPoints = t?.pts ?? 0;
-      return { userId: u.id, tasksDone: t?.n ?? 0, taskPoints, attended, bonus: b, total: taskPoints + attended * POINTS.present + b };
+      return { userId: u.id, tasksDone: t?.n ?? 0, taskPoints, attended, bonus: b, total: taskPoints + attended * POINTS.present + b, infinite: hasAura(u.email) };
     })
-    .sort((a, b) => b.total - a.total);
+    .sort((a, b) => Number(b.infinite) - Number(a.infinite) || b.total - a.total);
 }
 
 clubRouter.get('/points', (req, res) => {
